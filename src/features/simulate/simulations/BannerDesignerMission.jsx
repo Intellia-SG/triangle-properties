@@ -41,6 +41,21 @@ export default function BannerDesignerMission({ onComplete }) {
   const isCorrect = Number(value) === setup.perimeter;
   const flagColour = FLAG_COLOURS[round % FLAG_COLOURS.length];
 
+  const typedVal = Number(value) || 0;
+  const targetVal = setup.perimeter;
+  let progressPct = 0;
+  if (targetVal > 0) {
+    progressPct = Math.min(100, (typedVal / targetVal) * 100);
+  }
+
+  let progressColor = 'var(--gold)';
+  if (typedVal === targetVal) {
+    progressColor = '#00e676';
+  } else if (typedVal > targetVal) {
+    progressColor = '#ff5252';
+    progressPct = 100;
+  }
+
   const handleSubmit = () => {
     if (!value || confirmed) return;
     setConfirmed(true);
@@ -80,6 +95,18 @@ export default function BannerDesignerMission({ onComplete }) {
         <span className="ns-num">{setup.c}</span>
         <span className="ns-op">=</span>
         <span className="ns-blank">{value || '?'}</span>
+      </div>
+
+      {/* Perimeter Progress Bar */}
+      <div style={{ width: '100%', height: '8px', borderRadius: '4px', background: 'rgba(255,255,255,0.1)', marginTop: '8px', overflow: 'hidden' }}>
+        <div
+          style={{
+            width: `${progressPct}%`,
+            height: '100%',
+            background: progressColor,
+            transition: 'width 0.2s ease, background-color 0.2s ease',
+          }}
+        />
       </div>
 
       <div style={{ position: 'relative', minHeight: 34, margin: '8px 0' }}>

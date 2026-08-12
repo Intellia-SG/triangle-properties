@@ -130,6 +130,16 @@ export default function BridgeTrussMission({ onComplete }) {
         {stage === 'done' && (isClassifyCorrect ? 'Bridge locked in and ready for the festival crowd!' : 'Bridge holds, but double-check that classification.')}
       </p>
 
+      <div style={{
+        fontSize: '0.9rem',
+        fontWeight: 800,
+        textAlign: 'center',
+        marginBottom: '8px',
+        color: 'var(--color-text)',
+      }}>
+        ✅ Pick 3 beams that can close into a triangle
+      </div>
+
       <motion.div
         animate={shake ? { x: [0, -8, 8, -6, 6, 0] } : {}}
         transition={{ duration: 0.4 }}

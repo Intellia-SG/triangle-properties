@@ -132,6 +132,17 @@ export default function KiteBuilderMission({ onComplete }) {
           previewValue={!confirmed ? selected : null}
           animated
         />
+        <div style={{
+          textAlign: 'center',
+          fontFamily: 'var(--font-display)',
+          fontSize: '0.9rem',
+          fontWeight: 800,
+          color: 'var(--gold)',
+          marginTop: '4px',
+          marginBottom: '8px'
+        }}>
+          🎯 Target: angles must sum to 180°
+        </div>
       </div>
 
       <div className="options-grid">
