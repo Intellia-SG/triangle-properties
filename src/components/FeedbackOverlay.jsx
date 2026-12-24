@@ -1,17 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Button from './Button.jsx';
 
 /**
  * Fullscreen feedback overlay shown after answering a question.
- *
- * props:
- *  - visible: boolean
- *  - correct: boolean
- *  - message: string (e.g. "Excellent! You've got it!")
- *  - explanation: string (optional, shown on both correct/wrong)
- *  - onDismiss: () => void (manual dismiss — required for wrong answers)
- *  - autoAdvanceMs: number (if set, auto-calls onDismiss after delay — correct answers)
  */
 export default function FeedbackOverlay({
   visible,
@@ -21,44 +13,61 @@ export default function FeedbackOverlay({
   onDismiss,
   autoAdvanceMs,
 }) {
-  React.useEffect(() => {
+  const dismissedRef = useRef(false);
+
+  useEffect(() => {
+    if (visible) {
+      dismissedRef.current = false;
+    }
+  }, [visible]);
+
+  const safeDismiss = () => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
+    onDismiss?.();
+  };
+
+  useEffect(() => {
     if (visible && correct && autoAdvanceMs && onDismiss) {
-      const t = setTimeout(onDismiss, autoAdvanceMs);
+      const t = setTimeout(safeDismiss, autoAdvanceMs);
       return () => clearTimeout(t);
     }
-  }, [visible, correct, autoAdvanceMs, onDismiss]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, correct, autoAdvanceMs]);
 
   return (
     <AnimatePresence>
       {visible && (
         <motion.div
-          className={`feedback-overlay ${correct ? 'correct' : 'wrong'}`}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="feedback-content"
-            initial={{ scale: 0.7, opacity: 0 }}
+            className={`w-full max-w-md border-2 rounded-3xl p-6 text-center shadow-2xl ${
+              correct
+                ? 'border-emerald-400 bg-[#122828]/95 text-emerald-100'
+                : 'border-rose-400 bg-[#2b1022]/95 text-rose-100'
+            }`}
+            initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
           >
-            <span className="feedback-emoji" role="img" aria-hidden="true">
-              {correct ? '🎉' : '🤔'}
+            <span className="text-5xl mb-2 block" role="img" aria-hidden="true">
+              {correct ? '🎉' : '💡'}
             </span>
-            <div className="feedback-message">{message}</div>
+            <div className="font-display font-black text-xl sm:text-2xl text-white mb-2">
+              {message}
+            </div>
             {explanation && (
-              <div style={{ fontSize: '0.95rem', color: 'rgba(255,255,255,0.8)', marginTop: 8 }}>
+              <div className="bg-black/35 border border-white/15 rounded-2xl p-3.5 text-sm font-bold text-slate-100 leading-relaxed mb-4">
                 {explanation}
               </div>
             )}
-            {!correct && onDismiss && (
-              <div style={{ marginTop: 18 }}>
-                <Button variant="primary" size="sm" onClick={onDismiss}>
-                  Try Again
-                </Button>
-              </div>
-            )}
+            <Button variant="primary" size="sm" onClick={safeDismiss}>
+              {correct ? 'Continue →' : 'Got It, Next →'}
+            </Button>
           </motion.div>
         </motion.div>
       )}

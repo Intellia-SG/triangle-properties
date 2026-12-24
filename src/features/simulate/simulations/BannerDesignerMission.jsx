@@ -1,157 +1,243 @@
 // src/features/simulate/simulations/BannerDesignerMission.jsx
-// 🎏 Banner Designer Mission — measure the ribbon trim needed for the
-// Kite Festival's triangular banners (perimeter = side + side + side).
-// A correct answer unfurls the banner with a little flourish.
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import NumberPad from '../../../components/NumberPad.jsx';
-import TriangleDiagram from '../../../components/TriangleDiagram.jsx';
+// Station C: Banner Ribbon Lab — Aligns with Story Section C (Perimeter & Missing Edge)
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import simCBannersImg from '../../../assets/sim/sim_c_banners.jpg';
 import { sounds } from '../../../utils/audio.js';
 
-const ROUNDS = 3;
-const FLAG_COLOURS = ['#ff7043', '#4caf50', '#0ea5e9', '#e91e63', '#ffd54f'];
+const ROUNDS = [
+  {
+    id: 0,
+    mode: 'perimeter',
+    title: 'Banner 1: Equilateral Welcome Pennant',
+    prompt: 'All 3 edges are 12 cm. How much golden ribbon trims all the way around?',
+    sides: [12, 12, 12],
+    answer: 36,
+    color: '#2dd4bf',
+    equation: '12 + 12 + 12 = ?',
+    hint: 'Perimeter = add all 3 outer sides (12 + 12 + 12).',
+    choices: [24, 30, 36, 48],
+  },
+  {
+    id: 1,
+    mode: 'perimeter',
+    title: 'Banner 2: Isosceles Archway Bunting',
+    prompt: 'Two edges are 14 cm and the top edge is 10 cm. How much ribbon trim do we need?',
+    sides: [10, 14, 14],
+    answer: 38,
+    color: '#fb923c',
+    equation: '10 + 14 + 14 = ?',
+    hint: 'Add the top edge and the two slanted sides: 10 + 14 + 14.',
+    choices: [28, 34, 38, 42],
+  },
+  {
+    id: 2,
+    mode: 'missing_side',
+    title: 'Banner 3: Pre-Cut Ribbon Mystery Edge',
+    prompt: 'Total ribbon is 40 cm. Two edges use 13 cm and 15 cm. How long is the third edge?',
+    sides: [13, 15, '?'],
+    totalRibbon: 40,
+    answer: 12,
+    color: '#c084fc',
+    equation: '40 − 13 − 15 = ?',
+    hint: 'First add 13 + 15 = 28 cm, then subtract from 40 cm!',
+    choices: [10, 12, 14, 16],
+  },
+];
 
-function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-
-function genRound() {
-  const a = randInt(5, 35);
-  const b = randInt(5, 35);
-  const c = randInt(5, 35);
-  return { a, b, c, perimeter: a + b + c };
-}
-
-export default function BannerDesignerMission({ onComplete }) {
-  const [round, setRound] = useState(0);
-  const [setup, setSetup] = useState(null);
-  const [value, setValue] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
+export default function BannerDesignerMission({ onComplete, onNextStation }) {
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [status, setStatus] = useState('answering');
   const [score, setScore] = useState(0);
-  const [unfurled, setUnfurled] = useState(false);
+  const [done, setDone] = useState(false);
 
-  const newRound = () => {
-    setSetup(genRound());
-    setValue('');
-    setConfirmed(false);
-    setUnfurled(false);
-  };
-  useEffect(() => { newRound(); }, []);
-  if (!setup) return null;
+  const round = ROUNDS[roundIdx];
 
-  const isCorrect = Number(value) === setup.perimeter;
-  const flagColour = FLAG_COLOURS[round % FLAG_COLOURS.length];
-
-  const typedVal = Number(value) || 0;
-  const targetVal = setup.perimeter;
-  let progressPct = 0;
-  if (targetVal > 0) {
-    progressPct = Math.min(100, (typedVal / targetVal) * 100);
-  }
-
-  let progressColor = 'var(--gold)';
-  if (typedVal === targetVal) {
-    progressColor = '#00e676';
-  } else if (typedVal > targetVal) {
-    progressColor = '#ff5252';
-    progressPct = 100;
-  }
-
-  const handleSubmit = () => {
-    if (!value || confirmed) return;
-    setConfirmed(true);
-    if (isCorrect) {
+  const handleCheck = () => {
+    if (selected == null || status === 'trimmed') return;
+    sounds.click();
+    if (selected === round.answer) {
       sounds.correct();
       setScore((s) => s + 1);
-      setTimeout(() => setUnfurled(true), 200);
+      setStatus('trimmed');
     } else {
       sounds.wrong();
+      setStatus('wrong');
     }
   };
 
   const handleNext = () => {
-    const next = round + 1;
-    if (next >= ROUNDS) { onComplete?.(score); return; }
-    setRound(next);
-    newRound();
+    sounds.click();
+    if (roundIdx + 1 >= ROUNDS.length) {
+      setDone(true);
+      onComplete?.(score);
+      return;
+    }
+    setRoundIdx((r) => r + 1);
+    setSelected(null);
+    setStatus('answering');
   };
 
+  if (done) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center gap-3.5 p-4">
+        <div className="text-5xl">🎏✨</div>
+        <h4 className="font-display font-black text-2xl sm:text-3xl text-amber-300">
+          Station C Complete! Festival Archway Decorated!
+        </h4>
+        <p className="text-base sm:text-lg font-bold text-slate-200 max-w-md">
+          You measured perimeters by adding all 3 outer sides and found missing edges by subtracting from the total ribbon!
+        </p>
+        <div className="bg-emerald-950/80 border border-emerald-400/50 rounded-2xl px-6 py-2.5 text-emerald-300 font-display font-black text-base">
+          ✓ Station C Complete · Score: {score} / {ROUNDS.length}
+        </div>
+        <button
+          onClick={onNextStation}
+          className="btn-gold text-base font-black px-7 py-3 rounded-full cursor-pointer mt-1"
+        >
+          Head to Play Phase 🎯 →
+        </button>
+      </div>
+    );
+  }
+
+  const side3Label = round.sides[2] === '?'
+    ? status === 'trimmed' ? `${round.answer} cm` : `${selected != null ? selected + ' cm' : '? cm'}`
+    : `${round.sides[2]} cm`;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6,
-        fontSize: '0.78rem', color: 'var(--color-text-muted)', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-        <span>Banner {round + 1} / {ROUNDS}</span>
-        <span>Score: {score}/{round}</span>
+    <div className="flex flex-col justify-between gap-2 flex-1 min-h-0">
+      {/* Header */}
+      <div className="flex items-center justify-between text-xs sm:text-sm font-display font-bold text-slate-200 shrink-0">
+        <span className="bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 px-3.5 py-0.5 rounded-full">
+          {round.title} ({roundIdx + 1}/{ROUNDS.length})
+        </span>
+        <span className="text-amber-300 font-mono font-black">{round.equation}</span>
       </div>
 
-      <p className="sim-instruction">How much ribbon trim is needed to go all the way around this banner?</p>
-
-      <TriangleDiagram labelMode="sides" sideA={setup.a} sideB={setup.b} sideC={setup.c} />
-
-      <div className="number-sentence" style={{ marginTop: 4 }}>
-        <span className="ns-num">{setup.a}</span>
-        <span className="ns-op">+</span>
-        <span className="ns-num">{setup.b}</span>
-        <span className="ns-op">+</span>
-        <span className="ns-num">{setup.c}</span>
-        <span className="ns-op">=</span>
-        <span className="ns-blank">{value || '?'}</span>
-      </div>
-
-      {/* Perimeter Progress Bar */}
-      <div style={{ width: '100%', height: '8px', borderRadius: '4px', background: 'rgba(255,255,255,0.1)', marginTop: '8px', overflow: 'hidden' }}>
-        <div
-          style={{
-            width: `${progressPct}%`,
-            height: '100%',
-            background: progressColor,
-            transition: 'width 0.2s ease, background-color 0.2s ease',
-          }}
+      {/* Craft Cutting Mat Workbench */}
+      <div className="relative w-full rounded-2xl overflow-hidden border-2 border-cyan-400/40 shadow-xl bg-[#111827] flex-1 min-h-[140px] max-h-[200px] mx-auto">
+        <img
+          src={simCBannersImg}
+          alt="Craft cutting mat with golden ribbon spool and scissors"
+          className="w-full h-full object-cover select-none"
+          draggable={false}
         />
-      </div>
 
-      <div style={{ position: 'relative', minHeight: 34, margin: '8px 0' }}>
-        <AnimatePresence>
-          {unfurled && (
-            <motion.div
-              initial={{ scaleX: 0, opacity: 0 }}
-              animate={{ scaleX: 1, opacity: 1 }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
-              style={{
-                transformOrigin: 'left center',
-                height: 30,
-                borderRadius: 6,
-                background: `linear-gradient(90deg, ${flagColour}, ${flagColour}aa)`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.8rem', color: '#1a1a2e',
-              }}
-            >
-              🎏 Banner unfurled! {setup.perimeter} cm of ribbon used
-            </motion.div>
+        <svg viewBox="0 0 400 200" className="absolute inset-0 w-full h-full pointer-events-none">
+          <polygon
+            points="100,44 300,44 200,166"
+            fill={round.color}
+            fillOpacity="0.88"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeDasharray="5 4"
+          />
+
+          {status === 'trimmed' && (
+            <motion.polygon
+              points="100,44 300,44 200,166"
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="6"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.9, ease: 'easeInOut' }}
+            />
           )}
-        </AnimatePresence>
+
+          <circle cx="106" cy="50" r="4" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" />
+          <circle cx="294" cy="50" r="4" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" />
+          <circle cx="200" cy="158" r="4" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" />
+
+          <rect x="164" y="18" width="72" height="24" rx="8" fill="#0f172a" stroke="#facc15" strokeWidth="1.8" />
+          <text x="200" y="34" textAnchor="middle" fill="#fef08a" fontFamily="Fredoka, sans-serif" fontWeight="800" fontSize="13">
+            {round.sides[0]} cm
+          </text>
+
+          <rect x="68" y="100" width="72" height="24" rx="8" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.8" />
+          <text x="104" y="116" textAnchor="middle" fill="#bae6fd" fontFamily="Fredoka, sans-serif" fontWeight="800" fontSize="13">
+            {round.sides[1]} cm
+          </text>
+
+          <rect x="260" y="100" width="74" height="24" rx="8" fill={round.sides[2] === '?' ? '#fef08a' : '#0f172a'} stroke="#c084fc" strokeWidth="1.8" />
+          <text x="297" y="116" textAnchor="middle" fill={round.sides[2] === '?' ? '#0f172a' : '#e9d5ff'} fontFamily="Fredoka, sans-serif" fontWeight="800" fontSize="13">
+            {side3Label}
+          </text>
+
+          {round.totalRibbon && (
+            <g>
+              <rect x="128" y="171" width="144" height="24" rx="9" fill="#0f172a" stroke="#4ade80" strokeWidth="1.8" />
+              <text x="200" y="187" textAnchor="middle" fill="#86efac" fontFamily="Fredoka, sans-serif" fontWeight="800" fontSize="12">
+                Total Ribbon = {round.totalRibbon} cm
+              </text>
+            </g>
+          )}
+        </svg>
       </div>
 
-      {!confirmed && <NumberPad value={value} onChange={setValue} onSubmit={handleSubmit} />}
+      {/* Interactive Controls */}
+      <div className="bg-[#1b1040] border border-purple-400/35 rounded-2xl p-3 flex flex-col gap-2 shrink-0">
+        <p className="text-sm sm:text-base font-display font-extrabold text-amber-200 text-center leading-snug">
+          {round.prompt}
+        </p>
 
-      <div style={{ marginTop: 'auto', paddingTop: 8, flexShrink: 0 }}>
-        {!confirmed ? (
-          <Button variant="primary" size="sm" onClick={handleSubmit} disabled={!value} style={{ width: '100%' }}>
-            Trim Ribbon ✓
-          </Button>
+        <div className="grid grid-cols-4 gap-2">
+          {round.choices.map((c) => {
+            const isSel = selected === c;
+            let cls = 'option-btn text-base sm:text-lg py-2.5';
+            if (status === 'trimmed') {
+              if (c === round.answer) cls += ' correct';
+              else cls += ' disabled';
+            } else if (isSel) {
+              cls += status === 'wrong' ? ' wrong' : ' selected';
+            }
+            return (
+              <button
+                key={c}
+                disabled={status === 'trimmed'}
+                onClick={() => {
+                  sounds.click();
+                  setSelected(c);
+                  if (status === 'wrong') setStatus('answering');
+                }}
+                className={cls}
+              >
+                {c} cm
+              </button>
+            );
+          })}
+        </div>
+
+        {status === 'wrong' && (
+          <div className="bg-rose-950/75 border border-rose-400/50 rounded-xl px-3 py-1.5 text-sm font-bold text-rose-200 text-center">
+            ❌ Not quite! Hint: {round.hint}
+          </div>
+        )}
+
+        {status === 'trimmed' && (
+          <div className="bg-emerald-950/80 border border-emerald-400/60 rounded-xl px-3 py-1.5 text-sm font-bold text-emerald-200 text-center">
+            🎉 Golden ribbon stitched cleanly! {round.mode === 'missing_side' ? '13 + 15 + 12 = 40 cm' : `Total perimeter = ${round.answer} cm`}.
+          </div>
+        )}
+
+        {status !== 'trimmed' ? (
+          <button
+            onClick={handleCheck}
+            disabled={selected == null}
+            className="btn-gold text-sm sm:text-base font-black py-2.5 rounded-full w-full cursor-pointer disabled:opacity-40"
+          >
+            Wrap Golden Ribbon ✓
+          </button>
         ) : (
-          <>
-            <div style={{
-              padding: '8px 14px', borderRadius: 'var(--radius-md)', marginBottom: 8,
-              background: isCorrect ? 'rgba(0,230,118,0.12)' : 'rgba(255,82,82,0.12)',
-              border: `1px solid ${isCorrect ? 'rgba(0,230,118,0.4)' : 'rgba(255,82,82,0.4)'}`,
-              fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.88rem', textAlign: 'center',
-            }}>
-              {isCorrect ? '🎉 Perfect! The banner is ready for the festival!' : `❌ You need ${setup.perimeter} cm of ribbon.`}
-            </div>
-            <Button variant="primary" size="sm" onClick={handleNext} style={{ width: '100%' }}>
-              {round + 1 >= ROUNDS ? 'Finish Mission ⭐' : 'Next Banner →'}
-            </Button>
-          </>
+          <button
+            onClick={handleNext}
+            className="btn-gold text-sm sm:text-base font-black py-2.5 rounded-full w-full cursor-pointer"
+          >
+            {roundIdx + 1 >= ROUNDS.length ? 'Finish Station C ✓' : 'Next Banner →'}
+          </button>
         )}
       </div>
     </div>

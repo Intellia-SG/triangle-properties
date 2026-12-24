@@ -1,179 +1,326 @@
 // src/features/reflect/ReflectPhase.jsx
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import ProgressRing from '../../components/ProgressRing.jsx';
-import Button from '../../components/Button.jsx';
-import { getReflectQuestions } from '../../core/questions/questionFactory.js';
+import React, { useState, useEffect } from 'react';
+import FloatingSymbols from '../../components/FloatingSymbols.jsx';
+import { WORLDS } from '../../config/worlds.config.js';
+import { RECAP_QUESTIONS } from '../../data/recap.js';
 import { sounds } from '../../utils/audio.js';
+import { reflectIntroNarration, celebrationNarration } from '../../utils/narration.js';
 
 const TAKEAWAYS = [
   { icon: '➕', text: "Every triangle's three angles always add up to 180°." },
-  { icon: '📐', text: 'Sides tell one story: equilateral (3 equal), isosceles (2 equal), scalene (0 equal).' },
-  { icon: '🔺', text: 'Angles tell another: acute (all under 90°), right (one 90°), obtuse (one over 90°).' },
-  { icon: '📏', text: 'Perimeter means adding up all three sides of the triangle.' },
+  { icon: '🌉', text: 'Two shorter sides must add up to more than the longest side to close a triangle.' },
+  { icon: '📐', text: 'Sides: Equilateral (3 equal), Isosceles (2 equal), Scalene (0 equal).' },
+  { icon: '📏', text: 'Angles: Acute (all < 90°), Right (one = 90°), Obtuse (one > 90°). Perimeter = sum of 3 sides.' },
 ];
 
-const CONFIDENCE_OPTIONS = [
-  { emoji: '🌟', text: "I'm great with triangle properties!" },
-  { emoji: '👍', text: 'I can classify triangles and find missing angles!' },
-  { emoji: '📚', text: "I'm still learning" },
-];
+export default function ReflectPhase({
+  xp = 0,
+  stars = 0,
+  bestStreak = 0,
+  badges = [],
+  worldResults = Array(10).fill(null),
+  onComplete,
+  playNarration,
+  stop,
+}) {
+  const [recapIdx, setRecapIdx] = useState(0);
+  const [recapAnswers, setRecapAnswers] = useState({});
+  const [recapCompleted, setRecapCompleted] = useState(false);
+  const [reflectionText, setReflectionText] = useState('');
+  const [recapFeedback, setRecapFeedback] = useState(null);
 
-function StarRating({ stars }) {
-  return (
-    <div className="star-rating" style={{ fontSize: '1.4rem', margin: '6px 0' }}>
-      {[0, 1, 2].map(i => <span key={i} className={i < stars ? 'star-filled' : 'star-empty'}>⭐</span>)}
-    </div>
-  );
-}
+  useEffect(() => {
+    playNarration?.(reflectIntroNarration());
+    return () => stop?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-function ReflectQuestion({ question, onAnswer, answered }) {
-  const [sel, setSel] = useState(null);
-  const pick = opt => {
-    if (answered) return;
-    setSel(opt);
-    sounds[opt === question.correctAnswer ? 'correct' : 'wrong']();
-    setTimeout(() => onAnswer(opt === question.correctAnswer), 280);
-  };
-  return (
-    <div>
-      <p className="question-text" style={{ fontSize: '1.05rem', marginBottom: 14 }}>
-        {question.questionText}
-      </p>
-      <div className="options-grid">
-        {question.options.map(opt => {
-          let cls = 'option-btn';
-          if (answered || sel) {
-            if (opt === question.correctAnswer) cls += ' correct';
-            else if (opt === sel) cls += ' wrong';
-            else cls += ' disabled';
-          } else if (sel === opt) cls += ' selected';
-          return <button key={opt} className={cls} onClick={() => pick(opt)} style={{ textAlign: 'center' }}>{opt}</button>;
-        })}
-      </div>
-    </div>
-  );
-}
+  const minLength = 10;
+  const currentRecapQ = RECAP_QUESTIONS[recapIdx];
 
-export default function ReflectPhase({ onHome, onRestart }) {
-  const [screen, setScreen] = useState('quiz'); // 'quiz' | 'confidence' | 'results'
-  const [qIndex, setQIndex] = useState(0);
-  const [answers, setAnswers] = useState([]);
-  const [confidence, setConfidence] = useState(null);
-  const questions = useMemo(() => getReflectQuestions(5), []);
-  const total = questions.length;
+  const handleRecapSelect = (opt) => {
+    if (recapFeedback?.status === 'correct') return;
+    sounds.click();
+    const isCorrect = opt.correct;
+    setRecapAnswers((prev) => ({ ...prev, [currentRecapQ.id]: opt.text }));
 
-  const handleAnswer = ok => {
-    const updated = [...answers, ok];
-    setAnswers(updated);
-    if (qIndex + 1 >= total) { setTimeout(() => setScreen('confidence'), 350); return; }
-    setTimeout(() => setQIndex(i => i + 1), 550);
+    if (isCorrect) {
+      sounds.correct();
+      setRecapFeedback({ status: 'correct', text: currentRecapQ.explanation });
+    } else {
+      sounds.wrong();
+      setRecapFeedback({ status: 'wrong', text: `Check the rule: ${currentRecapQ.explanation}` });
+    }
   };
 
-  const handleConfidence = (i) => {
-    setConfidence(i);
+  const handleNextRecap = () => {
+    sounds.click();
+    setRecapFeedback(null);
+    if (recapIdx < RECAP_QUESTIONS.length - 1) {
+      setRecapIdx((i) => i + 1);
+    } else {
+      sounds.badge();
+      setRecapCompleted(true);
+    }
+  };
+
+  const handleSubmit = () => {
     sounds.badge();
-    setTimeout(() => setScreen('results'), 500);
+    onComplete?.();
   };
 
-  const correctCount = answers.filter(Boolean).length;
-  const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
-  const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
+  const charCount = reflectionText.trim().length;
 
-  if (screen === 'quiz') {
-    const q = questions[qIndex];
-    if (!q) return null;
-    return (
-      <div className="reflect-screen" style={{ justifyContent: 'center' }}>
-        <div style={{ width: '100%', maxWidth: 560 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem' }}>📓 Reflect Quiz</h2>
-            <span style={{ color: 'var(--color-text-muted)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.85rem' }}>{qIndex + 1}/{total}</span>
-          </div>
-          <div className="progress-bar-track" style={{ marginBottom: 14 }}>
-            <div className="progress-bar-fill" style={{ width: `${(qIndex / total) * 100}%` }} />
-          </div>
-          <AnimatePresence mode="wait">
-            <motion.div key={qIndex} className="reflect-card glass-card"
-              initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.22 }}>
-              <ReflectQuestion question={q} onAnswer={handleAnswer} answered={answers.length > qIndex} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </div>
-    );
-  }
-
-  if (screen === 'confidence') {
-    return (
-      <div className="reflect-screen" style={{ justifyContent: 'center' }}>
-        <div className="reflect-card glass-card" style={{ width: '100%', maxWidth: 520, textAlign: 'center' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', marginBottom: 10 }}>💭 How do you feel?</h2>
-          <p style={{ fontWeight: 700, marginBottom: 16 }}>How confident do you feel about triangle properties?</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {CONFIDENCE_OPTIONS.map((opt, i) => (
-              <button key={i} className={`option-btn${confidence === i ? ' selected' : ''}`}
-                onClick={() => handleConfidence(i)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-start', textAlign: 'left' }}>
-                <span style={{ fontSize: '1.5rem' }}>{opt.emoji}</span>
-                <span>{opt.text}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Results
   return (
-    <div className="reflect-screen">
-      <div style={{ width: '100%', maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 16 }}>
-        {/* Score */}
-        <div className="reflect-card glass-card" style={{ textAlign: 'center' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', marginBottom: 12 }}>🏁 Quiz Complete!</h2>
-          <ProgressRing value={pct} displayValue={`${correctCount}/${total}`} label="Score" size={130} />
-          <StarRating stars={stars} />
-          <p style={{ color: 'var(--color-text-muted)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.9rem', marginTop: 6 }}>
-            {pct >= 80 ? "Outstanding! You're a Triangle Master! 🏆" : pct >= 60 ? "Well done! Keep practising! 💪" : "Review the key facts below 📚"}
-          </p>
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-4 relative overflow-hidden select-none z-10 w-full h-full">
+      <FloatingSymbols />
+
+      <div className="w-full max-w-4xl max-h-[calc(100dvh-var(--header-h,56px)-16px)] bg-[#160b38]/95 border-2 border-purple-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-y-auto">
+        <div className="phase-band phase-band--reflect shrink-0" />
+
+        <h2 className="font-display font-black text-xl sm:text-2xl md:text-3xl text-white mb-3 flex items-center gap-2.5 shrink-0">
+          <span className="text-2xl sm:text-3xl">🏆</span>
+          <span>Triangle Master Debrief &amp; Scorecard</span>
+        </h2>
+
+        {/* PART 1: 3-QUESTION CONCEPTUAL RECAP */}
+        {!recapCompleted && currentRecapQ && (
+          <div className="w-full bg-[#1e1044]/95 border-2 border-purple-400/40 rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-3.5 mb-2 shrink-0 fade-in-up">
+            <div className="w-full flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
+                📝 Conceptual Debrief Quiz (Question {recapIdx + 1} of {RECAP_QUESTIONS.length})
+              </span>
+              <span className="text-xs sm:text-sm text-slate-300 font-bold">
+                180° Rule · Triangle Sides · Perimeter
+              </span>
+            </div>
+
+            <p className="font-display font-black text-base sm:text-xl text-white text-center leading-snug">
+              {currentRecapQ.prompt}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              {currentRecapQ.options.map((opt, oi) => {
+                const isSelected = recapAnswers[currentRecapQ.id] === opt.text;
+                const isCorrect = opt.correct;
+                const showResult = isSelected && recapFeedback;
+
+                return (
+                  <button
+                    key={oi}
+                    onClick={() => handleRecapSelect(opt)}
+                    className={`p-3.5 rounded-xl border-2 font-display text-sm sm:text-base text-left transition cursor-pointer flex items-center justify-between ${
+                      showResult
+                        ? isCorrect
+                          ? 'border-emerald-400 bg-emerald-950/80 text-white'
+                          : 'border-rose-400 bg-rose-950/80 text-white'
+                        : isSelected
+                        ? 'border-amber-400 bg-[#32175c] text-white'
+                        : 'border-white/15 bg-white/5 text-slate-200 hover:border-cyan-400'
+                    }`}
+                  >
+                    <span className="flex-1 font-bold">{opt.text}</span>
+                    <span className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-xs font-mono ml-2 shrink-0">
+                      {String.fromCharCode(65 + oi)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {recapFeedback && (
+              <div className="w-full flex flex-col sm:flex-row items-center justify-between mt-1 gap-2 bg-black/25 p-3 rounded-xl border border-white/10">
+                <span
+                  className={`text-xs sm:text-sm font-extrabold text-left ${
+                    recapFeedback.status === 'correct' ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {recapFeedback.text}
+                </span>
+                {recapFeedback.status === 'correct' && (
+                  <button
+                    onClick={handleNextRecap}
+                    className="btn-gold text-xs sm:text-sm font-black py-2 px-5 rounded-full shrink-0 cursor-pointer shadow-lg hover:scale-105 transition"
+                  >
+                    {recapIdx < RECAP_QUESTIONS.length - 1 ? 'Next Question →' : 'View Final Scorecard ✓'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* PART 2: SCORECARD & REFLECTION */}
+        {recapCompleted && (
+          <div className="w-full flex flex-col items-center fade-in-up gap-3">
+            {/* Top 3 Score Cards */}
+            <div className="grid grid-cols-3 gap-3 w-full shrink-0">
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">✨</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{xp}</span>
+                <span className="text-xs font-black text-slate-200">Total XP</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">⭐</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{stars} / 30</span>
+                <span className="text-xs font-black text-slate-200">World Stars</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-3 flex flex-col items-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">🔥</span>
+                <span className="font-display font-black text-2xl sm:text-3xl text-amber-400">{bestStreak}</span>
+                <span className="text-xs font-black text-slate-200">Best Streak</span>
+              </div>
+            </div>
+
+            {/* World Results Strip */}
+            <div className="w-full flex flex-col items-center shrink-0">
+              <span className="text-xs font-black text-amber-400 tracking-wider uppercase mb-1.5">
+                WORLD MASTERY RESULTS ({badges.length} Badges Earned)
+              </span>
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
+                {WORLDS.map((w, idx) => {
+                  const res = worldResults[idx];
+                  return (
+                    <div
+                      key={w.id}
+                      className="bg-[#1a0e42]/80 border border-purple-400/30 rounded-xl p-1.5 flex flex-col items-center justify-between text-center min-h-[46px]"
+                    >
+                      <span className="text-[11px] font-black text-slate-300">W{idx + 1}</span>
+                      <span className="text-xs font-black text-amber-400">
+                        {res != null && res > 0 ? `${res}★` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Key Geometry Takeaways */}
+            <div className="w-full bg-[#1a0e42]/90 border border-purple-400/30 rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+              {TAKEAWAYS.map((t, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs font-bold text-slate-200">
+                  <span className="text-base shrink-0">{t.icon}</span>
+                  <span>{t.text}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Reflection Textarea to Ollie */}
+            <div className="w-full flex items-start gap-3 shrink-0">
+              <div className="w-12 h-12 rounded-full bg-[#1e0e4a] border-2 border-amber-400 flex items-center justify-center text-2xl shadow-lg shrink-0 mt-1">
+                🦉
+              </div>
+
+              <div className="flex-1 flex flex-col text-left">
+                <h3 className="font-display font-black text-sm sm:text-base text-white mb-1 leading-tight">
+                  Tell Ollie: What is your favourite secret about triangles (180°, sides, or perimeter)?
+                </h3>
+
+                <div className="w-full bg-[#0e0626] border-2 border-purple-400/40 rounded-2xl p-2.5 flex flex-col shadow-inner">
+                  <textarea
+                    rows="2"
+                    value={reflectionText}
+                    onChange={(e) => setReflectionText(e.target.value)}
+                    placeholder="Dear Ollie, today I learned that every triangle..."
+                    className="w-full bg-transparent text-sm sm:text-base font-bold text-white placeholder-slate-400 outline-none resize-none font-sans"
+                  />
+                  <div className="text-xs font-black text-slate-300 text-right">
+                    {charCount} / {minLength} min characters
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              disabled={charCount < minLength}
+              onClick={handleSubmit}
+              className="btn-gold font-display font-black text-sm sm:text-base px-8 py-2.5 rounded-full shadow-[0_0_24px_rgba(250,204,21,0.65)] hover:scale-105 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            >
+              Complete Triangle Quest! 🎖️
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => ({
+  left: `${(i * 4.1 + 2) % 98}%`,
+  delay: `${(i * 0.14) % 2.4}s`,
+  dur: `${2.5 + (i % 4) * 0.5}s`,
+  color: ['#facc15', '#4ade80', '#38bdf8', '#c084fc', '#fb923c', '#f43f5e'][i % 6],
+}));
+
+export function CelebrationScreen({ xp = 0, stars = 0, bestStreak = 0, onRestart, playNarration, stop }) {
+  useEffect(() => {
+    sounds.badge();
+    playNarration?.(celebrationNarration());
+    return () => stop?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="w-screen h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden select-none z-20 bg-[#0c0424]">
+      <FloatingSymbols />
+
+      {/* Pure CSS confetti burst */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-20" aria-hidden="true">
+        {CONFETTI_PIECES.map((c, idx) => (
+          <span
+            key={idx}
+            style={{
+              position: 'absolute',
+              top: '-20px',
+              left: c.left,
+              width: '10px',
+              height: '14px',
+              borderRadius: '3px',
+              background: c.color,
+              animation: `confettiFall ${c.dur} linear ${c.delay} infinite`,
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="w-full max-w-md glass-card flex flex-col items-center text-center fade-in-up z-30 my-auto py-6 px-6 border-2 border-amber-400/50 rounded-3xl bg-[#160a36]/95 shadow-2xl">
+        <span className="text-6xl mb-2">🎖️🦉</span>
+
+        <div className="bg-[#1c0d38] border border-amber-400/40 text-amber-300 text-xs font-bold px-4 py-1 rounded-full mb-2">
+          Grade 5 Geometry: Triangle Properties Mastered!
         </div>
 
-        {/* Key takeaways */}
-        <div className="reflect-card glass-card">
-          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', marginBottom: 12 }}>📌 Key Takeaways</h3>
-          <ul className="takeaways-list">
-            {TAKEAWAYS.map((t, i) => (
-              <motion.li key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }}>
-                <span className="takeaway-icon">{t.icon}</span><span>{t.text}</span>
-              </motion.li>
-            ))}
-          </ul>
-        </div>
+        <h1 className="font-display font-black text-2xl sm:text-3xl text-white mb-2">
+          Grand Triangle Master!
+        </h1>
 
-        {/* Fact box */}
-        <div className="conversion-fact-box">
-          <span className="mass-value">Angle A + Angle B + Angle C = 180°</span>
-          <div style={{ fontSize: '0.85rem', marginTop: 4, color: 'rgba(255,255,255,0.65)' }}>
-            This angle-sum property is true for every triangle, no matter its shape or size
+        <p className="text-slate-300 text-xs sm:text-sm mb-4 leading-relaxed font-extrabold">
+          Amazing work! You mastered the 180° angle-sum secret, classifying triangles by sides and angles, testing real bridge trusses, and calculating ribbon perimeter!
+        </p>
+
+        <div className="grid grid-cols-3 gap-2.5 w-full mb-5">
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[11px] text-slate-400 font-bold block">XP</span>
+            <span className="font-display font-black text-xl text-amber-300">{xp}</span>
+          </div>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[11px] text-slate-400 font-bold block">STARS</span>
+            <span className="font-display font-black text-xl text-amber-300">{stars}/30</span>
+          </div>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2.5 text-center">
+            <span className="text-[11px] text-slate-400 font-bold block">STREAK</span>
+            <span className="font-display font-black text-xl text-amber-300">{bestStreak}</span>
           </div>
         </div>
 
-        {/* Badge */}
-        <div className="reflect-badge glass-card">
-          <span className="reflect-badge-icon">🏆</span>
-          <div>
-            <div className="reflect-badge-title">What I Learned Today</div>
-            <div className="reflect-badge-sub">Triangle Properties — Classify, Angle Sum &amp; Perimeter</div>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-          <Button variant="outline" size="sm" onClick={onRestart}>🔄 Try Again</Button>
-          <Button variant="primary" size="sm" onClick={onHome}>🏠 Home</Button>
-        </div>
+        <button
+          onClick={onRestart}
+          className="btn-gold font-display font-black text-base py-3 px-8 rounded-full shadow-xl hover:scale-105 transition cursor-pointer"
+        >
+          Play Again 🚀
+        </button>
       </div>
     </div>
   );

@@ -131,6 +131,8 @@ export async function narrate(segments, { onSegmentStart, shouldContinue } = {})
     if (_isMuted) return;
 
     const url = await nextUrlPromise;
+    if (shouldContinue && !shouldContinue()) return;
+    if (_isMuted) return;
 
     // Kick off preload for the next segment immediately
     if (i + 1 < segments.length) {

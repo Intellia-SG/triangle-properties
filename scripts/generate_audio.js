@@ -65,7 +65,7 @@ const phrases = [
   { text: "A triangle's shape doesn't bend or wobble like other shapes!", style: 'thinking' },
   { text: "Hmm, I wonder! If a triangle has sides 5 centimeters, 5 centimeters, and 8 centimeters, is it equilateral, isosceles, or scalene?", style: 'encouragement' },
   { text: "Look closely at which sides match!", style: 'thinking' },
-  // STORY — Maya & Rohan's Kite Festival
+  // STORY — 3 Sections (A, B, C) Maya & Rohan's Kite Festival (keep indices aligned with existing files)
   { text: "Maya and Rohan are building a triangular kite frame for the school Kite Festival. They have measured two of the three corners, but the third corner is a mystery. Before they cut the final strut, they wonder... what is the missing angle?", style: 'statement' },
   { text: "Ollie the owl swooped in with a secret every triangle keeps. No matter the shape or size, the three angles inside a triangle always add up to one hundred and eighty degrees! Maya measured sixty five degrees, and Rohan measured seventy five degrees.", style: 'statement' },
   { text: "Triangles tell two different stories, said Ollie. Their sides tell you if they are equilateral, isosceles, or scalene. Their angles tell you if they are acute, right, or obtuse. And no matter what, the three angles always add up to one hundred eighty degrees!", style: 'statement' },
@@ -74,12 +74,25 @@ const phrases = [
   { text: "Mission one — Kite Builder! Help Maya and Rohan choose the missing angle so their kite frame is perfectly balanced and ready to fly. Let's go!", style: 'statement' },
   { text: "Mission two — Bridge Truss! Pick three beams that can actually form a triangle, then work out what type of triangle you have built.", style: 'statement' },
   { text: "Final mission — Banner Designer! Add up the ribbon needed to trim every edge of the festival's triangular banners. You've got this!", style: 'statement' },
-  // PRACTICE — Boss Battle
+  // PLAY — Boss Battle
   { text: "The Boss Battle begins! Answer the questions correctly to defeat the boss and claim your Triangle Master trophy!", style: 'emphasis' },
   { text: "You defeated the boss! The Golden Triangle Trophy is yours!", style: 'celebration' },
-  // INTRO / reserved — not currently narrated on-screen, but pre-generated
-  // for future use (e.g. if IntroScreen narration is wired in later).
+  // INTRO
   { text: "Let's explore the amazing properties of triangles!", style: 'encouragement' },
+  // NEW STORY SECTIONS B & C
+  { text: "Maya and Rohan inspect the festival footbridge. Unlike a square that wobbles, a triangle locks tight! Sides sort triangles into equilateral, isosceles, or scalene, and the two shorter sides must add up to more than the longest side.", style: 'statement' },
+  { text: "To decorate the festival archway, Maya measures around every triangular banner to find its perimeter by adding all three sides together!", style: 'celebration' },
+  // PLAY PHASE
+  { text: "Welcome to Play! Choose any of the ten geometry worlds to test your triangle skills and earn stars and badges!", style: 'encouragement' },
+  { text: "Awesome job! You completed the world and earned new stars!", style: 'celebration' },
+  { text: "Excellent! You've got it!", style: 'encouragement' },
+  { text: "Brilliant! Keep going!", style: 'encouragement' },
+  { text: "That's exactly right! Well done!", style: 'encouragement' },
+  { text: "Not quite, but good try! Remember, all three angles in a triangle add up to one hundred eighty degrees.", style: 'thinking' },
+  { text: "Almost! Check your angles or sides and try again.", style: 'thinking' },
+  // REFLECT & CELEBRATION
+  { text: "Reflect Phase! Answer the three quick triangle questions and share what you learned with Ollie the Owl!", style: 'instruction' },
+  { text: "Congratulations! You are now a Grand Triangle Master!", style: 'celebration' },
 ];
 
 

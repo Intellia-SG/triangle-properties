@@ -7,8 +7,9 @@ import Button from '../../components/Button.jsx';
 import { XPPopup } from '../../components/CoinCounter.jsx';
 import { XP_REWARDS } from '../../config/worlds.config.js';
 import { sounds } from '../../utils/audio.js';
+import { CORRECT_NARRATIONS, WRONG_NARRATIONS } from '../../utils/narration.js';
 
-export default function IndependentPractice({ questions, worldAccent, onComplete }) {
+export default function IndependentPractice({ questions, worldAccent, onComplete, onAnswerRecorded, playNarration }) {
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -23,31 +24,35 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
   const isLast = index >= questions.length - 1;
 
   const handleConfirm = () => {
-    if (!selected || confirmed) return;
+    if (selected == null || confirmed) return;
     const isCorrect = selected === question.correctAnswer;
     setConfirmed(true);
     setShowFeedback(true);
 
     if (isCorrect) {
       sounds.correct();
+      playNarration?.([CORRECT_NARRATIONS[index % CORRECT_NARRATIONS.length]]);
       const newStreak = streak + 1;
       setStreak(newStreak);
       const gained = newStreak >= 5 ? XP_REWARDS.STREAK_BONUS : XP_REWARDS.CORRECT;
       setXp((x) => x + gained);
       setCorrect((c) => c + 1);
-      setPopups((p) => [...p, { id: Date.now(), amount: gained }]);
+      onAnswerRecorded?.({ isCorrect: true, xpDelta: gained });
+      setPopups((p) => [...p, { id: Date.now(), amount: gained, x: '50%', y: '40%' }]);
       setTimeout(() => setPopups((p) => p.slice(1)), 1400);
     } else {
       sounds.wrong();
+      playNarration?.([WRONG_NARRATIONS[index % WRONG_NARRATIONS.length]]);
       setStreak(0);
       setLives((l) => Math.max(0, l - 1));
+      onAnswerRecorded?.({ isCorrect: false, xpDelta: 0 });
     }
   };
 
   const handleDismiss = () => {
     setShowFeedback(false);
-    if (isLast || lives === 0) {
-      onComplete?.({ xp, correct, total: questions.length, streak });
+    if (isLast || lives <= 0) {
+      onComplete?.({ xp, correct, total: questions.length, streak, lost: lives <= 0 });
     } else {
       setIndex((i) => i + 1);
       setSelected(null);
@@ -58,9 +63,9 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
   if (!question) return null;
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div className="hud" style={{ marginBottom: 16 }}>
-        <div className="hud-item hearts">
+    <div className="w-full max-w-4xl flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
+      <div className="hud shrink-0">
+        <div className="hud-item">
           {'❤️'.repeat(lives)}{'🖤'.repeat(3 - lives)}
         </div>
         <div className="hud-item">⭐ {xp} XP</div>
@@ -68,40 +73,42 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
         <div className="hud-item">📝 {index + 1} / {questions.length}</div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -30 }}
-          transition={{ duration: 0.25 }}
-        >
-          <QuestionCard
-            question={question}
-            selected={selected}
-            confirmed={confirmed}
-            onSelect={setSelected}
-            showHint={false}
-            worldAccent={worldAccent}
-          />
-        </motion.div>
-      </AnimatePresence>
-
-      {!confirmed && (
-        <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <Button variant="primary" onClick={handleConfirm} disabled={!selected}>
-            Check Answer ✓
-          </Button>
-        </div>
-      )}
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={index}
+            className="flex-1 min-h-0 flex flex-col"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.22 }}
+          >
+            <QuestionCard
+              question={question}
+              selected={selected}
+              confirmed={confirmed}
+              onSelect={(v) => { sounds.click(); setSelected(v); }}
+              showHint={false}
+              worldAccent={worldAccent}
+              actionButton={
+                !confirmed && (
+                  <Button variant="primary" size="sm" onClick={handleConfirm} disabled={selected == null}>
+                    Check Answer ✓
+                  </Button>
+                )
+              }
+            />
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       <FeedbackOverlay
         visible={showFeedback}
         correct={selected === question?.correctAnswer}
-        message={selected === question?.correctAnswer ? "Brilliant! Keep going! 🎉" : "Almost! Check your angles and sides carefully."}
+        message={selected === question?.correctAnswer ? 'Brilliant! Keep going! 🎉' : 'Almost! Check the explanation below.'}
         explanation={confirmed ? question?.explanation : null}
         onDismiss={handleDismiss}
-        autoAdvanceMs={selected === question?.correctAnswer ? 1800 : undefined}
+        autoAdvanceMs={selected === question?.correctAnswer ? 2100 : undefined}
       />
 
       <XPPopup popups={popups} />

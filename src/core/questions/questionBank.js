@@ -133,10 +133,12 @@ function genSideSet(kind, diff) {
     return shuffleArray([leg, leg, unequal]);
   }
 
-  // scalene
-  const a = base;
+  // scalene — enforce triangle inequality (a + b > c)
+  const a = Math.max(3, base);
   const b = a + randInt(1, 6);
-  const c = b + randInt(1, 6);
+  const maxC = a + b - 1;
+  const minC = b + 1;
+  const c = randInt(minC, Math.min(b + 6, maxC));
   return shuffleArray([a, b, c]);
 }
 
@@ -151,10 +153,12 @@ function classifySides(a, b, c) {
 // ═══════════════════════════════════════════════════════════════════
 
 function genPerimeterTriple(diff) {
-  const [lo, hi] = diff === 1 ? [3, 20] : diff === 2 ? [15, 80] : [50, 300];
+  const [lo, hi] = diff === 1 ? [4, 20] : diff === 2 ? [15, 80] : [50, 280];
   const a = randInt(lo, hi);
   const b = randInt(lo, hi);
-  const c = randInt(lo, hi);
+  const minC = Math.max(lo, Math.abs(a - b) + 1);
+  const maxC = Math.min(hi + Math.floor(lo / 2), a + b - 1);
+  const c = minC <= maxC ? randInt(minC, maxC) : Math.max(1, Math.min(a, b));
   return [a, b, c];
 }
 
@@ -449,7 +453,9 @@ function genQ10(id, worldId, diff) {
   const ctx = WORLD_CONTEXTS[worldId];
   const [x, y] = genPerimeterTriple(diff);
   const a = x, b = y;
-  const extra = randInt(Math.max(3, Math.floor(a / 3)), a + b);
+  const minC = Math.abs(a - b) + 1;
+  const maxC = Math.max(minC, a + b - 1);
+  const extra = randInt(minC, Math.min(maxC, Math.max(a, b) + Math.floor(Math.min(a, b) / 2)));
   const perimeter = a + b + extra;
   const correct = extra;
 
